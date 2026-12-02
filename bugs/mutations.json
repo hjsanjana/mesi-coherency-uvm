@@ -1,0 +1,72 @@
+[
+  {
+    "id": "upgrade_race_not_handled",
+    "desc": "A pending BusUpgr whose S copy was invalidated is still issued as BusUpgr (the core writes into a line it no longer holds)",
+    "file": "mesi_cache.sv",
+    "find": "        bus_req_cmd = cur_hit ? BUS_UPGR : BUS_RDX;",
+    "replace": "        bus_req_cmd = BUS_UPGR;"
+  },
+  {
+    "id": "snoop_rd_keeps_exclusive",
+    "desc": "On a snooped BusRd an M/E owner supplies data but keeps its exclusive state",
+    "file": "mesi_cache.sv",
+    "find": "          BUS_RD:            st[sn_idx] <= ST_S;     // M flushes, E/S keep a copy",
+    "replace": "          BUS_RD:            ;"
+  },
+  {
+    "id": "exclusive_despite_sharers",
+    "desc": "A read miss is filled in E even when other caches reported a shared copy",
+    "file": "mesi_cache.sv",
+    "find": "                st[req_addr[4 +: SET_W]]   <= bus_fill_shared ? ST_S : ST_E;",
+    "replace": "                st[req_addr[4 +: SET_W]]   <= ST_E;"
+  },
+  {
+    "id": "no_flush_on_dirty_snoop",
+    "desc": "Cache-to-cache transfer of a dirty line without writing it back to memory",
+    "file": "mesi_bus.sv",
+    "find": "                mem[req_line[winner][MEM_W-1:0]] <= dirty_line;   // flush",
+    "replace": ""
+  },
+  {
+    "id": "dirty_victim_dropped",
+    "desc": "Eviction of a modified line without a writeback (data loss)",
+    "file": "mesi_cache.sv",
+    "find": "          end else if (st[cur_idx] == ST_M) begin                // miss, dirty victim\n            fsm <= WB_WAIT;",
+    "replace": "          end else if (1'b0) begin                               // miss, dirty victim\n            fsm <= WB_WAIT;"
+  },
+  {
+    "id": "snoop_collision_ignored",
+    "desc": "A local write hit is allowed in the same cycle as a snoop to the same line",
+    "file": "mesi_cache.sv",
+    "find": "        IDLE: if (core_req && !collision) begin",
+    "replace": "        IDLE: if (core_req) begin"
+  },
+  {
+    "id": "upgrade_does_not_invalidate",
+    "desc": "Sharers ignore BusUpgr (only BusRdX invalidates)",
+    "file": "mesi_cache.sv",
+    "find": "          BUS_RDX, BUS_UPGR: st[sn_idx] <= ST_I;",
+    "replace": "          BUS_RDX:           st[sn_idx] <= ST_I;"
+  },
+  {
+    "id": "fixed_priority_arbiter",
+    "desc": "Arbiter always restarts from core 0 instead of rotating (starvation under contention)",
+    "file": "mesi_bus.sv",
+    "find": "          last        <= winner;",
+    "replace": "          last        <= IDX_W'(N_CORES - 1);"
+  },
+  {
+    "id": "writeback_race_not_handled",
+    "desc": "A pending writeback is still issued after a snoop already flushed the victim",
+    "file": "mesi_cache.sv",
+    "find": "        if (victim_dirty) begin\n          // evict the line currently occupying our set",
+    "replace": "        if (1'b1) begin\n          // evict the line currently occupying our set"
+  },
+  {
+    "id": "done_before_fill",
+    "desc": "Completion is registered one cycle late, so the bus re-arbitrates before the requester has filled (non-atomic transaction)",
+    "file": "mesi_bus.sv",
+    "find": "  always_comb begin\n    done = '0;\n    if (bst == B_DONE) done[owner] = 1'b1;\n  end",
+    "replace": "  always_ff @(posedge clk) begin\n    done <= '0;\n    if (bst == B_DONE) done[owner] <= 1'b1;\n  end"
+  }
+]
